@@ -1328,3 +1328,112 @@ function evaluateResult(pageNum, isPass, transcript, score) {
     state.completed = true;
     showFeedback(pageNum, transcript, score, true);
     disableMic(pageNum);
+    revealAnswerText(pageNum);
+    revealAnswerAudio(pageNum);
+    const w = ex.answer;
+    if (w.audio && pageNum !== LAST_SPEAK_PAGE) audioTimer = setTimeout(() => { playAudio(w.audio); }, 500);
+  } else {
+    playSfx('wrong');
+    if (state.attempts < ex.maxAttempts) {
+      revealAnswerText(pageNum);
+      showFeedback(pageNum, transcript, score, false);
+      setTimeout(() => {
+        if (!state.completed) {
+          micBtn.classList.remove('disabled');
+          micBtn.innerHTML = '<i class="ph-fill ph-microphone" style="font-size:var(--btn);"></i>';
+        }
+      }, 1500);
+    } else {
+      state.completed = true;
+      revealAnswerText(pageNum);
+      revealAnswerAudio(pageNum);
+      showFeedback(pageNum, transcript, score, false);
+      disableMic(pageNum);
+      const w = ex.answer;
+      if (w.audio && pageNum !== LAST_SPEAK_PAGE) audioTimer = setTimeout(() => { playAudio(w.audio); }, 500);
+    }
+  }
+
+  if (pageNum === LAST_SPEAK_PAGE && (isPass || state.attempts >= ex.maxAttempts)) {
+    if (ex.answer && ex.answer.audio) audioTimer = setTimeout(() => { playExampleAudioOnce(pageNum, ex.answer.audio); }, 500);
+  }
+  updateBottomBar();
+}
+
+function showFeedback(pageNum, transcript, score, isPass) {
+  const el = document.getElementById('feedback-' + pageNum);
+  if (!el) return;
+  const color = isPass ? '#16a34a' : '#f97316';
+  let html = '';
+  if (transcript) html += '<span style="font-weight:500;color:#6b7280;">« ' + transcript + ' »</span> ';
+  if (typeof score !== 'undefined' && score !== null) html += '<span style="font-weight:700;color:' + color + ';">' + score + '/100</span>';
+  el.innerHTML = '<div style="text-align:center;">' + html + '</div>';
+  el.className = 'feedback-area visible-fb';
+  el.style.color = isPass ? '#16a34a' : '#f97316';
+  if (pageState[pageNum]) pageState[pageNum].feedback = { transcript: transcript || '', score: score, passed: isPass };
+}
+
+/* ═══════════════════════════════════════
+   STATE RESTORE
+   ═══════════════════════════════════════ */
+function restoreState(pageNum) {
+  const state = pageState[pageNum];
+  if (!state?.completed) return;
+
+  if (pageNum === DECK_PAGE) {
+    updateDeckCard();
+    return;
+  }
+  if (MCQ_PAGES[pageNum] !== undefined) {
+    renderMCQ(pageNum);
+    return;
+  }
+  if (MATCH_PAGES[pageNum]) {
+    renderMatching(pageNum);
+    return;
+  }
+  if (EXERCISES[pageNum]) {
+    disableMic(pageNum);
+    if (state.feedback) {
+      showFeedback(pageNum, state.feedback.transcript || '', state.feedback.score, state.feedback.passed);
+    }
+    if (state.answerShown) revealAnswerText(pageNum);
+    if (state.completed) revealAnswerAudio(pageNum);
+  }
+}
+
+/* ═══════════════════════════════════════
+   LESSON COMPLETE
+   ═══════════════════════════════════════ */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopAudio();
+  } else {
+    resumeCurrentPage();
+  }
+});
+
+function resumeCurrentPage() {
+  const n = currentPage;
+  if (!EXERCISES[n]) return;
+  if (pageState[n]?.completed) return;
+  if (isRecording) return;
+  if (currentAudio) return;
+  const micBtn = document.getElementById('mic-' + n);
+  if (!micBtn || !micBtn.classList.contains('disabled')) return;
+  activateMic(n);
+}
+window.addEventListener('pagehide', () => { stopAudio(); });
+window.addEventListener('beforeunload', () => { stopAudio(); });
+
+function triggerLessonComplete() {
+  window.parent.postMessage({ type: 'lesson_complete' }, '*');
+}
+
+// Add spin keyframe for spinner
+const style = document.createElement('style');
+style.textContent = '@keyframes spin { from{transform:rotate(0)} to{transform:rotate(360deg)} } .ph-spinner{animation:spin 1s linear infinite}';
+document.head.appendChild(style);
+</script>
+</body>
+</html>
