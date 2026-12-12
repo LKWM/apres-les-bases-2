@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Après les bases (1) — Chapitre 6 — Lire &amp; Écrire</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <style>
+    :root { --nav-h: max(12vmin, 10vh); --btn: calc(var(--nav-h) * 0.5); }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Nunito', sans-serif; }
+    .page {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 2.5vh 2.5vw; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; overflow: hidden;
+    }
+    .page.active { opacity: 1; pointer-events: auto; }
+    .ko { font-family: 'Noto Sans KR', sans-serif; }
+    .blank { color: #cbd5e1; font-weight: 400; }
+    .blank.revealed { color: #5b21b6; font-weight: 700; transition: color 0.4s; }
+    .blank-char { cursor: pointer; color: #7c3aed; }
+    .blank-char.revealed { color: #5b21b6; font-weight: 700; transition: color 0.4s; }
+    .mic-btn {
+      width: calc(var(--btn) * 2); height: calc(var(--btn) * 2);
+      border-radius: 50%; border: none; background: #7c3aed; color: #fff;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: transform 0.15s, background 0.15s; flex-shrink: 0;
+    }
+    .mic-btn:hover:not(.disabled) { transform: scale(1.05); }
+    .mic-btn.disabled { background: #e9d5ff; cursor: not-allowed; opacity: 0.5; }
+    .mic-btn.recording { background: #ef4444; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+    .feedback-area { min-height: 8vh; display: flex; align-items: center; justify-content: center; }
+    .invisible-fb { visibility: hidden; }
+    .visible-fb { visibility: visible; }
+    .nav-btn {
+      width: var(--btn); height: var(--btn);
+      border-radius: 50%; border: none; background: #7c3aed; color: #fff;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      font-size: calc(var(--btn) * 0.4167); transition: opacity 0.15s;
+    }
+    .nav-btn:disabled { background: #e9d5ff; cursor: not-allowed; opacity: 0.5; }
+    .card-clickable { cursor: pointer; transition: background 0.15s; }
+    .listen-btn { transition: opacity 0.15s; }
+    .listen-btn.disabled { opacity: 0.5; pointer-events: none; }
+    .card-clickable:hover { background: #ede9fe; }
+
+/* ═══ EXPLANATION PAGES (13강 스타일) ═══ */
+.expl-wrap { width:95%; max-width:90vw; display:flex; flex-direction:column; gap:1.5vh; }
+  /* 단어 중간 줄바꿈 금지: 모든 카드·안내문 텍스트 */
+  p, .expl-sub, .expl-sub2, .expl-ko, .expl-ko-sm, .ko { word-break: keep-all; overflow-wrap: normal; }
+.expl-cards { display:flex; flex-direction:column; gap:1.5vh; }
+.expl-card { background:#f5f3ff; border:0.15vh solid #e9d5ff; border-radius:1.2vw; padding:2vh 3vw; display:flex; flex-direction:column; align-items:center; gap:0.8vh; box-shadow:0 0.4vh 1.5vh rgba(124,58,237,0.08); }
+.expl-icon { font-size:clamp(1.5rem,max(3vw,3vh),2rem); color:#7c3aed; }
+.expl-ko { font-size:clamp(1.3rem,max(3.5vw,3.5vh),2.3rem); font-weight:700; text-align:center; }
+.expl-ko-sm { font-size:clamp(1.2rem,max(3vw,3vh),1.9rem); font-weight:700; }
+.expl-sub { font-size:min(clamp(0.99rem,max(2.42vw,2.42vh),1.43rem),3vh); font-weight:500; text-align:center; }
+.expl-sub2 { font-size:min(clamp(0.99rem,max(2.42vw,2.42vh),1.43rem),3vh); font-weight:500; text-align:center; color:#6b7280; font-style:italic; }
+.expl-text { font-size:min(clamp(0.99rem,max(2.53vw,2.53vh),1.43rem),3vh); font-weight:500; line-height:1.7; text-align:center; color:#1e1b2e; }
+/* Page 10: 넘칠 때 카드 폭은 그대로 두고 글씨 크기만 상대 배율로 줄인다 */
+#page-10 .expl-ko { font-size: calc(clamp(1.3rem,max(3.5vw,3.5vh),2.3rem) * var(--fit10, 1)) !important; }
+#page-10 .expl-ko-sm { font-size: calc(clamp(1.2rem,max(3vw,3vh),1.9rem) * var(--fit10, 1)) !important; }
+#page-10 .expl-sub { font-size: calc(min(clamp(0.99rem,max(2.42vw,2.42vh),1.43rem),3vh) * var(--fit10, 1)) !important; }
+#page-10 .expl-sub2 { font-size: calc(min(clamp(0.99rem,max(2.42vw,2.42vh),1.43rem),3vh) * var(--fit10, 1)) !important; }
+#page-10 .expl-text { font-size: calc(min(clamp(0.99rem,max(2.53vw,2.53vh),1.43rem),3vh) * var(--fit10, 1)) !important; }
+#page-10 > div { gap: calc(1.5vh * var(--fit10, 1)) !important; }
+#page-10 .expl-cards { gap: calc(1.5vh * var(--fit10, 1)) !important; }
+#page-10 .expl-card { padding: calc(2vh * var(--fit10, 1)) calc(3vw * var(--fit10, 1)) !important; gap: calc(0.8vh * var(--fit10, 1)) !important; }
+#page-10 .expl-wrap > div + div { padding: calc(2vh * var(--fit10, 1)) calc(3vw * var(--fit10, 1)) !important; }
+@media (orientation: landscape) {
+  .expl-cards { flex-direction:row; flex-wrap:wrap; justify-content:center; align-items:stretch; }
+  .expl-cards.stack { flex-direction:column; }
+  .expl-card { padding:1.5vh 2vw; }
+  .expl-icon { font-size:clamp(1.1rem,min(max(3vw,3vh),3.6vh),2rem); }
+  .expl-ko { font-size:clamp(1.05rem,min(max(3.5vw,3.5vh),4.6vh),2.3rem); }
+  .expl-ko-sm { font-size:clamp(0.95rem,min(max(3vw,3vh),3.6vh),1.9rem); }
+  .expl-sub, .expl-sub2 { font-size:clamp(0.8rem,min(max(2.2vw,2.2vh),3vh),1.3rem); }
+  .expl-text { font-size:clamp(0.8rem,min(max(2.3vw,2.3vh),3.2vh),1.3rem); line-height:1.5; }
+}
+
+    /* ═══ GOALS (4.html 동일) ═══ */
+    .main-btn {
+      border: none; border-radius: 1.2vw; background: linear-gradient(135deg,#7c3aed,#4c1d95); color: #fff;
+      font-family: 'Nunito', sans-serif; font-size: clamp(0.9rem, max(2.5vw, 2.5vh), 99rem); font-weight: 800; letter-spacing: 0.06em;
+      padding: 1.6vh 7vw; cursor: pointer; box-shadow: 0 0.5vh 1.8vh rgba(124,58,237,0.2); transition: transform 0.15s;
+    }
+    .main-btn:hover { transform: scale(1.04); }
+    .main-btn:disabled { background: #e9d5ff; cursor: not-allowed; box-shadow: none; transform: none; }
+    #goals-box {
+      width: 100%; background: #fff; border: 0.2vh solid #e9d5ff; border-radius: 1.4vw;
+      padding: 3vh 4vw; box-shadow: 0 0.5vh 2vh rgba(124,58,237,0.1);
+      display: flex; flex-direction: column; gap: 2vh;
+    }
+    .goal-main {
+      font-family: 'Nunito', sans-serif; font-weight: 800; color: #1e1b2e; line-height: 1.6;
+      font-size: calc(clamp(0.9rem, max(2vw, 2vh), 99rem) + 2px);
+      text-align: justify;
+    }
+    .goal-hl { color: #7c3aed; }
+    .hint-btn {
+      border: none; border-radius: 1.2vw; background: linear-gradient(135deg,#7c3aed,#4c1d95); color: #fff;
+      font-family: 'Nunito', sans-serif; font-weight: 800; cursor: pointer; box-shadow: 0 0.4vh 1.6vh rgba(124,58,237,0.2); transition: transform 0.15s;
+    }
+    .hint-btn:hover { transform: scale(1.04); }
+    .text-box { background:rgba(255,255,255,0.7); border:0.15vh solid #e9d5ff; border-radius:1.2vw; padding:2vh 3vw; display:flex; flex-direction:column; align-items:center; gap:0.8vh; box-shadow:0 0.4vh 1.5vh rgba(124,58,237,0.08); }
+    .text-p { font-size:min(clamp(0.99rem,max(2.42vw,2.42vh),1.43rem),3vh); font-weight:500; text-align:center; color:#1e1b2e; }
+    .warn-body { width:100%; text-align:justify; }
+
+    /* ═══ WRITING ═══ */
+    #page-5 { justify-content: flex-start; }
+    .w-wrap { --qs: 1; width:95%; max-width:90vw; height:100%; display:flex; flex-direction:column; gap:1.5vh; min-height:0; }
+    .q-col { flex:0 0 auto; display:flex; flex-direction:column; justify-content:center; gap:calc(1vh * var(--qs)); }
+    .q-item { display:flex; flex-direction:column; gap:calc(0.3vh * var(--qs)); }
+    .q-line { display:flex; align-items:center; justify-content:space-between; gap:2vw; }
+    .q-ko { font-size:calc(min(clamp(0.99rem,max(2.42vw,2.42vh),1.43rem),3vh) * var(--qs)); font-weight:700; color:#1e1b2e; }
+    .q-tr { font-size:calc(min(clamp(0.9rem,max(2.2vw,2.2vh),1.3rem),2.7vh) * var(--qs)); font-weight:500; color:#6b7280; font-style:italic; visibility:hidden; }
+    .q-tr.open { visibility:visible; }
+    .q-item .hint-btn { flex-shrink:0; font-size:calc(min(clamp(0.75rem,max(1.8vw,1.8vh),1.1rem),2.4vh) * var(--qs)); padding:calc(0.6vh * var(--qs)) 2.5vw; }
+    .in-col { flex:1 1 0; min-height:0; display:flex; flex-direction:column; gap:1vh; background:#fff; border:0.2vh solid #e9d5ff; border-radius:1.4vw; padding:1.2vh 1.5vw; box-shadow:0 0.5vh 2vh rgba(124,58,237,0.1); }
+    .in-bar { flex:0 0 auto; display:flex; align-items:center; justify-content:flex-end; gap:1.5vw; }
+    .in-timer { font-family:'Nunito',sans-serif; font-weight:800; color:#4c1d95; font-size:min(clamp(0.99rem,max(2.42vw,2.42vh),1.43rem),3vh); margin-right:auto; }
+    .in-timer.low { color:#ef4444; }
+    .icon-btn { border:none; background:#f5f3ff; border-radius:1vw; cursor:pointer; font-size:min(clamp(1rem,max(2.6vw,2.6vh),1.6rem),3.4vh); padding:0.4vh 1.2vw; line-height:1.3; transition:background 0.15s; }
+    .icon-btn.on { background:#ddd6fe; }
+    .icon-btn.saved { background:#bbf7d0; }
+    .icon-btn:disabled { opacity:0.5; cursor:not-allowed; }
+    .w-ta-wrap { position:relative; flex:1 1 0; min-height:0; width:100%; display:flex; }
+    #w-text { width:100%; height:100%; resize:none; border:0.15vh solid #e9d5ff; border-radius:1vw; padding:1vh 1.2vw; font-family:'Noto Sans KR',sans-serif; font-size:min(clamp(0.99rem,max(2.42vw,2.42vh),1.43rem),3vh); color:#1e1b2e; outline:none; }
+    #w-text:focus { border-color:#a78bfa; }
+    #in-col.kb-open:not(.kb-locked) #w-text { caret-color:transparent; }
+    .w-caret-layer { position:absolute; pointer-events:none; overflow:hidden; display:none; }
+    #in-col.kb-open:not(.kb-locked) .w-caret-layer { display:block; }
+    .w-mirror { position:absolute; top:0; left:0; visibility:hidden; pointer-events:none; white-space:pre-wrap; word-wrap:break-word; overflow-wrap:break-word; box-sizing:border-box; }
+    .w-caret { position:absolute; width:0.25vmin; background:#7c3aed; border-radius:0.1vmin; animation:w-blink 1s step-end infinite; }
+    @keyframes w-blink { 0%,49%{opacity:1} 50%,100%{opacity:0} }
+    .kb { flex:0 0 45%; min-height:0; display:none; flex-direction:column; gap:0.6vh; }
+    .in-col.kb-open .kb { display:flex; }
+    .kb-row { flex:1 1 0; min-height:0; display:flex; gap:0.6vw; justify-content:center; }
+    .kb-key { flex:1 1 0; min-width:0; border:none; border-radius:0.8vw; background:#f5f3ff; color:#1e1b2e; font-family:'Noto Sans KR',sans-serif; font-weight:700; font-size:min(clamp(0.8rem,max(2.2vw,2.2vh),1.4rem),3vh); cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+    .kb-key:active { background:#ddd6fe; }
+    .kb-key.wide { flex:2 1 0; }
+    .kb-key.space { flex:5 1 0; }
+    .kb-key.on { background:#7c3aed; color:#fff; }
+    .in-foot { flex:0 0 auto; display:flex; justify-content:flex-end; }
+    .in-foot .main-btn { padding:1vh 4vw; font-size:min(clamp(0.9rem,max(2.2vw,2.2vh),1.3rem),3vh); }
+    @media (orientation: landscape) {
+      .w-wrap { flex-direction:row; gap:2vw; }
+      .q-col { flex:0 0 40%; }
+      .in-col { flex:1 1 0; }
+    }
+
+    /* ═══ ANALYSE ═══ */
+    .an-wrap { width:95%; max-width:90vw; display:flex; flex-direction:column; gap:1.5vh; }
+    .an-user { font-family:'Noto Sans KR',sans-serif; font-size:min(clamp(0.99rem,max(2.42vw,2.42vh),1.43rem),3vh); font-weight:500; color:#1e1b2e; text-align:justify; white-space:pre-wrap; width:100%; }
+    .an-resp { font-size:min(clamp(0.99rem,max(2.42vw,2.42vh),1.43rem),3vh); font-weight:500; color:#1e1b2e; text-align:left; white-space:pre-wrap; width:100%; line-height:1.6; }
+    .an-wrap .text-box { align-items:stretch; }
+  </style>
+</head>
+<body>
+
+  <!-- ════════ PROGRESS BAR ════════ -->
+  <div id="progress-bar-container" style="position:fixed;top:0;left:0;width:100%;height:0.4vh;background:#ede9fe;z-index:200;display:none;">
+    <div id="progress-bar" style="height:100%;background:#7c3aed;width:0%;transition:width 0.3s ease;"></div>
+  </div>
+
+  <!-- ════════ PAGE 1 — COVER ════════ -->
+  <div class="page active flex-col bg-violet-50" id="page-1">
+    <div class="flex flex-col items-center" style="gap:3vh;">
+      <div style="width:clamp(3.5rem,max(12vw,12vh),99rem);height:clamp(3.5rem,max(12vw,12vh),99rem);border-radius:50%;background:linear-gradient(135deg,#7c3aed,#a78bfa);display:flex;align-items:center;justify-content:center;box-shadow:0 0.5vh 2vh rgba(124,58,237,0.25);flex-shrink:0;"><i class="ph ph-note-pencil" style="font-size:clamp(1.75rem,max(6vw,6vh),99rem);color:#fff;"></i></div>
+      <p style="font-size:clamp(1.05rem,max(2.6vw,2.6vh),99rem);font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:#a78bfa;text-align:center;line-height:1.5;"><span style="white-space:nowrap;">Chapitre 6 :</span> <span style="display:inline-block;">Le temps passé</span></p>
+      <p style="font-size:clamp(1.28rem,max(2.88vw,2.88vh),99rem);font-weight:800;letter-spacing:0.18em;color:#a78bfa;text-align:center;margin-top:-1.5vh;">Lire &amp; Écrire ✏️</p>
+      <h1 style="font-size:clamp(1.5rem,max(5vw,5vh),99rem);font-weight:900;color:#4c1d95;text-align:center;line-height:1.15;margin-top:-1.5vh;">Mon dernier voyage</h1>
+      <button onclick="startLesson()" style="margin-top:1vh;background:linear-gradient(135deg,#7c3aed,#4c1d95);color:#fff;border:none;border-radius:1.2vw;padding:1.8vh 8vw;font-family:'Nunito',sans-serif;font-size:clamp(0.9rem,max(2.5vw,2.5vh),99rem);font-weight:800;letter-spacing:0.06em;cursor:pointer;box-shadow:0 0.5vh 1.8vh rgba(124,58,237,0.2);transition:transform 0.15s;">Commencer</button>
+    </div>
+
+  </div>
+
+  <!-- ════════ PAGE 2 ════════ -->
+  <div class="page flex-col bg-violet-50" id="page-2">
+    <div style="width:95%;max-width:90vw;display:flex;flex-direction:column;gap:1.5vh;">
+      <div class="text-box">
+        <p class="text-p">⚠️</p>
+        <p class="text-p warn-body">Avant de commencer la leçon, préparez votre clavier coréen ! Dans cet exercice, vous allez rédiger un texte en coréen.</p>
+        <p class="text-p warn-body">Si vous activez le clavier coréen dans les paramètres de votre appareil, vous pourrez taper directement avec le clavier intégré.</p>
+        <p class="text-p warn-body">Vous pouvez ouvrir un clavier virtuel en cliquant sur ⌨️. Sur un appareil tactile, vous pouvez saisir le texte en touchant les lettres, et sur ordinateur, en cliquant sur chaque lettre une par une. Cependant, la saisie risque de prendre plus de temps qu’avec le clavier de votre appareil.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ PAGE 3 ════════ -->
+  <div class="page flex-col bg-violet-50" id="page-3">
+    <div style="width:95%;max-width:90vw;display:flex;flex-direction:column;gap:3vh;">
+      <div id="goals-box">
+        <p class="goal-main">Lisez les phrases d’exemple en observant bien comment la grammaire et le vocabulaire appris sont employés. Ensuite, appuyez-vous sur la structure des exemples pour rédiger vos propres textes ! <span class="goal-hl">Vous disposez de 5 minutes pour compléter le texte.</span> Vous pouvez cliquer sur le bouton 💾 de la page pour revenir en arrière et relire les exemples. <span class="goal-hl">Si vous n’appuyez pas sur 💾, tout ce que vous avez écrit sera perdu.</span></p>
+      </div>
+      <div style="display:flex;justify-content:center;">
+        <button class="main-btn" onclick="goToPage(4)">Commencer la lecture</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ PAGE 4 ════════ -->
+  <div class="page flex-col bg-violet-50" id="page-4">
+    <div class="expl-wrap">
+      <div class="expl-cards stack">
+        <div class="expl-card">
+          <p class="ko expl-ko">저는 <span class="text-orange-500">작년</span>에 중국으로 <span class="text-red-500">여행</span>을 갔어요. 엄마, 아빠와 <span class="text-blue-600">같이</span> 갔어요. 날씨가 정말 더웠어요. <span class="text-yellow-500">맛있는</span> <span class="text-green-600">음식</span>을 먹었고, <span class="text-pink-500">큰</span> <span class="text-amber-800">탑</span>도 봤어요. 정말 <span class="text-purple-600">재미있</span>었어요.</p>
+          <p class="expl-sub2"><span class="text-orange-500">L’année dernière</span>, je suis parti en <span class="text-red-500">voyage</span> en Chine. Je suis allé <span class="text-blue-600">avec</span> ma maman et mon papa. Il faisait vraiment chaud. J’ai mangé de <span class="text-yellow-500">bons</span> <span class="text-green-600">plats</span> et j’ai aussi vu une <span class="text-pink-500">grande</span> <span class="text-amber-800">tour</span>. C’était vraiment <span class="text-purple-600">amusant</span>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ PAGE 5 ════════ -->
+  <div class="page flex-col bg-violet-50" id="page-5">
+    <div class="w-wrap" id="w-wrap">
+      <div class="q-col" id="q-col">
+        <div class="q-item">
+          <div class="q-line"><p class="ko q-ko">어디로 여행을 갔어요?</p><button class="hint-btn" onclick="toggleTr(0)">Indice</button></div>
+          <p class="q-tr" id="q-tr-0">Où êtes-vous allé en voyage ?</p>
+        </div>
+        <div class="q-item">
+          <div class="q-line"><p class="ko q-ko">누구와 갔어요?</p><button class="hint-btn" onclick="toggleTr(1)">Indice</button></div>
+          <p class="q-tr" id="q-tr-1">Avec qui êtes-vous allé ?</p>
+        </div>
+        <div class="q-item">
+          <div class="q-line"><p class="ko q-ko">날씨가 어땠어요?</p><button class="hint-btn" onclick="toggleTr(2)">Indice</button></div>
+          <p class="q-tr" id="q-tr-2">Quel temps faisait-il ?</p>
+        </div>
+        <div class="q-item">
+          <div class="q-line"><p class="ko q-ko">무엇을 했어요?</p><button class="hint-btn" onclick="toggleTr(3)">Indice</button></div>
+          <p class="q-tr" id="q-tr-3">Qu’avez-vous fait ?</p>
+        </div>
+        <div class="q-item">
+          <div class="q-line"><p class="ko q-ko">또 다른 일도 했어요?</p><button class="hint-btn" onclick="toggleTr(4)">Indice</button></div>
+          <p class="q-tr" id="q-tr-4">Avez-vous fait quelque chose d’autre ?</p>
+        </div>
+        <div class="q-item">
+          <div class="q-line"><p class="ko q-ko">기분이 어땠어요?</p><button class="hint-btn" onclick="toggleTr(5)">Indice</button></div>
+          <p class="q-tr" id="q-tr-5">Comment vous êtes-vous senti ?</p>
+        </div>
+      </div>
+      <div class="in-col" id="in-col">
+        <div class="in-bar">
+          <span class="in-timer" id="w-timer">5:00</span>
+          <button class="icon-btn" id="kb-btn" onclick="toggleKeyboard()" aria-label="Clavier">⌨️</button>
+          <button class="icon-btn" id="save-btn" onclick="saveText()" aria-label="Enregistrer">💾</button>
+        </div>
+        <div class="w-ta-wrap" id="w-ta-wrap">
+          <textarea id="w-text" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+          <div class="w-caret-layer" id="w-caret-layer" aria-hidden="true">
+            <div class="w-mirror" id="w-mirror"></div>
+            <span class="w-caret" id="w-caret"></span>
+          </div>
+        </div>
+        <div class="kb" id="kb">
+          <div class="kb-row"><button class="kb-key" data-k="ㅂ">ㅂ</button><button class="kb-key" data-k="ㅈ">ㅈ</button><button class="kb-key" data-k="ㄷ">ㄷ</button><button class="kb-key" data-k="ㄱ">ㄱ</button><button class="kb-key" data-k="ㅅ">ㅅ</button><button class="kb-key" data-k="ㅛ">ㅛ</button><button class="kb-key" data-k="ㅕ">ㅕ</button><button class="kb-key" data-k="ㅑ">ㅑ</button><button class="kb-key" data-k="ㅐ">ㅐ</button><button class="kb-key" data-k="ㅔ">ㅔ</button></div>
+          <div class="kb-row"><button class="kb-key" data-k="ㅁ">ㅁ</button><button class="kb-key" data-k="ㄴ">ㄴ</button><button class="kb-key" data-k="ㅇ">ㅇ</button><button class="kb-key" data-k="ㄹ">ㄹ</button><button class="kb-key" data-k="ㅎ">ㅎ</button><button class="kb-key" data-k="ㅗ">ㅗ</button><button class="kb-key" data-k="ㅓ">ㅓ</button><button class="kb-key" data-k="ㅏ">ㅏ</button><button class="kb-key" data-k="ㅣ">ㅣ</button></div>
+          <div class="kb-row"><button class="kb-key wide" data-k="⇧" id="kb-shift">⇧</button><button class="kb-key" data-k="ㅋ">ㅋ</button><button class="kb-key" data-k="ㅌ">ㅌ</button><button class="kb-key" data-k="ㅊ">ㅊ</button><button class="kb-key" data-k="ㅍ">ㅍ</button><button class="kb-key" data-k="ㅠ">ㅠ</button><button class="kb-key" data-k="ㅜ">ㅜ</button><button class="kb-key" data-k="ㅡ">ㅡ</button><button class="kb-key wide" data-k="⌫">⌫</button></div>
+          <div class="kb-row"><button class="kb-key space" data-k=" ">espace</button></div>
+        </div>
+        <div class="in-foot"><button class="main-btn" id="submit-btn" onclick="submitWriting()">Soumettre</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ PAGE 6 ════════ -->
+  <div class="page flex-col bg-violet-50" id="page-6">
+    <div class="an-wrap">
+      <div class="text-box"><p class="an-user ko" id="an-user"></p></div>
+      <div class="text-box"><p class="an-resp" id="an-resp"></p></div>
+    </div>
+  </div>
+
+  <!-- ════════ PAGE 7 ════════ -->
+  <div class="page flex-col bg-violet-50" id="page-7">
+    <div style="width:95%;max-width:90vw;display:flex;flex-direction:column;gap:1.5vh;">
+      <div class="text-box">
+        <p class="text-p">Aujourd’hui, on a rédigé un texte sur votre dernier voyage. Même si vous n’êtes pas encore au stade d’écrire de longs textes, vous entraîner à rédiger de courts textes vous aidera grandement à structurer vos phrases et à utiliser les mots. Alors, on se retrouve dans le Chapitre 7 !</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ BOTTOM NAV ════════ -->
+  <div id="bottom-nav" style="position:fixed;bottom:0;left:0;width:100%;height:var(--nav-h);display:none;align-items:center;justify-content:space-between;padding:0 2.5vw;background:rgba(255,255,255,0.95);backdrop-filter:blur(1vmin);border-top:0.15vh solid #e9d5ff;z-index:150;">
+    <button class="nav-btn" id="prev-btn" onclick="prevPage()"><i class="ph ph-caret-left"></i></button>
+    <span id="page-num" style="font-size:calc(var(--btn) * 0.4167);font-weight:700;color:#4a4466;"></span>
+    <button class="nav-btn" id="next-btn" onclick="nextPage()"><i class="ph ph-caret-right"></i></button>
+  </div>
+
+<script>
+/* ═══════════════════════════════════════
+   CONFIG
+   ═══════════════════════════════════════ */
+const GEMINI_URL = 'https://coreeno.base44.app/functions/GeminiChatSecure';
+const GEMINI_MODEL = 'gemini-4-hydrogen';
+let lessonPermit = null;
+let lessonId = null;
+window.addEventListener("message", (event) => {
+  if (event.data?.type !== "coreeno:permit") return;
+  lessonPermit = event.data.permit;
+  lessonId = event.data.lesson_id;
+});
+let geminiErrorStreak = 0;
+function geminiErrorMessage(error) {
+  const msg = (error && error.message) || String(error);
+  if (msg.indexOf('Lesson permit') !== -1) {
+    return "Permis d'accès indisponible. Veuillez actualiser la page et réessayer.";
+  }
+  const m = msg.match(/API status: (\d+)/);
+  if (m) {
+    const status = parseInt(m[1], 10);
+    if (status === 401 || status === 403) return "Permis d'accès expiré. Veuillez actualiser la page et réessayer.";
+    if (status === 429) return "Limite d'utilisation atteinte. Veuillez réessayer dans quelques instants. Si l'erreur persiste, signalez un bug.";
+    if (status >= 500) return "Erreur du serveur. Veuillez réessayer dans quelques instants. Si l'erreur persiste, signalez un bug.";
+    return "Erreur inattendue. Si le problème persiste, signalez un bug.";
+  }
+  geminiErrorStreak++;
+  if (geminiErrorStreak >= 2) return "Erreur de connexion. Si le problème persiste, signalez un bug.";
+  return "Erreur de connexion. Veuillez réessayer.";
+}
+
+const TOTAL_PAGES = 7;
+const WRITING_PAGE = 5, ANALYSE_PAGE = 6;
+const FIT_PAGES = [2, 3, 4, 6, 7];
+const WRITING_SECONDS = 300;
+// 실라버스 [Analyse] systeminstruction 원문 그대로, [User Writing]·[Example] 태그 뒤에 각각 유저 글·Lecture 본문 첨부
+const EXAMPLE_TEXT = "저는 작년에 중국으로 여행을 갔어요. 엄마, 아빠와 같이 갔어요. 날씨가 정말 더웠어요. 맛있는 음식을 먹었고, 큰 탑도 봤어요. 정말 재미있었어요.";
+function systemInstruction(userText) {
+  return "“어디로 여행을 갔어요? / 누구와 갔어요? / 날씨가 어땠어요? / 무엇을 했어요? / 기분이 어땠어요?” - 질문 5개에 답하는 글을 쓰는 과제에 대한 A1 수준 한국어 학습자의 응답입니다. 서술어의 과거형을 적절히 사용하는 것이 주 목적입니다. Example을 만점 기준으로 하여 유저의 글에서 잘된 부분을 찾아 칭찬하고 개선점을 친절하게 설명하세요. 모든 답변은 프랑스어로 작성합니다." + '\n\n[User Writing] ' + userText + '\n\n[Example] ' + EXAMPLE_TEXT + '\n\n' + "*응답 규칙: 각각 한 문장 내외로 짧게, 최대 5문장까지 작성 가능. 긍정적인 점은 ✅ 으로 시작, 개선점은 🟡 으로 시작. 오류가 전혀 없을 경우 개선점은 쓰지 않아도 됨. 칭찬할 점이 전혀 없는 경우 매우 개괄적인 응원을 하거나 칭찬을 쓰지 않아도 됨. 과거형을 사용하는 것이 주 목적이므로, 문법 오류가 없더라도 이 부분을 지적할 수 있음. A1 수준에 맞는 코멘트부터 작성하며 오류가 많을 경우 수준에 맞지 않는 고급 문법이나 어휘에 대한 설명은 생략 가능. Vousvoyer 하지만 친근한 문체 사용.";
+}
+
+let currentPage = 1;
+let toneReady = false;
+let correctSound, errorSound, transitionSynth, completionSynth, startSynth;
+let savedText = '';
+let timerLeft = WRITING_SECONDS, timerId = null, timerStarted = false;
+let submitted = false, analyseDone = false;
+
+async function initTone() {
+  await Tone.start();
+  correctSound = new Tone.Synth({ oscillator: { type: "sine" } }).toDestination();
+  errorSound = new Tone.Synth({ oscillator: { type: "triangle" } }).toDestination();
+  completionSynth = new Tone.PolySynth(Tone.Synth).toDestination();
+  transitionSynth = new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 } }).toDestination();
+  transitionSynth.volume.value = -15;
+  startSynth = new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: 0.01, decay: 0.2, sustain: 0, release: 0.15 } }).toDestination();
+  toneReady = true;
+}
+
+function playSfx(type) {
+  if (!toneReady) return;
+  switch(type) {
+    case 'pageTurn':
+      transitionSynth.triggerAttackRelease('C6', '0.05s');
+      break;
+    case 'correct':
+      correctSound.triggerAttackRelease('C5', '0.2s');
+      break;
+    case 'wrong':
+      errorSound.triggerAttackRelease('C4', '0.1s');
+      break;
+    case 'start':
+      startSynth.triggerAttackRelease("E4", "16n", Tone.now());
+      startSynth.triggerAttackRelease("A4", "16n", Tone.now() + 0.12);
+      startSynth.triggerAttackRelease("C#5", "8n", Tone.now() + 0.24);
+      break;
+    case 'end':
+      completionSynth.triggerAttackRelease(["C5","E5","G5","C6"], "4n");
+      break;
+  }
+}
+
+/* ═══════════════════════════════════════
+   NAVIGATION
+   ═══════════════════════════════════════ */
+async function startLesson() {
+  await initTone();
+  playSfx('start');
+  document.getElementById('progress-bar-container').style.display = 'block';
+  document.getElementById('bottom-nav').style.display = 'flex';
+  goToPage(2);
+}
+
+function goToPage(n) {
+  if (n === currentPage) return;
+  if (currentPage === WRITING_PAGE) leaveWriting();
+  playSfx('pageTurn');
+  const oldPage = document.getElementById('page-' + currentPage);
+  if (oldPage) oldPage.classList.remove('active');
+  currentPage = n;
+  const newPage = document.getElementById('page-' + n);
+  if (newPage) newPage.classList.add('active');
+  updateProgress();
+  updateBottomBar();
+  handlePageEnter(n);
+}
+function nextPage() { if (currentPage < TOTAL_PAGES) goToPage(currentPage + 1); }
+function prevPage() { if (currentPage > 1) goToPage(currentPage - 1); }
+function updateProgress() {
+  const pct = ((currentPage - 1) / (TOTAL_PAGES - 1)) * 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function updateBottomBar() {
+  const nav = document.getElementById('bottom-nav');
+  const prevBtn = document.getElementById('prev-btn');
+  const nextBtn = document.getElementById('next-btn');
+  const pageNum = document.getElementById('page-num');
+  const activePage = document.getElementById('page-' + currentPage);
+  if (currentPage === 1 || currentPage === TOTAL_PAGES) {
+    nav.style.display = 'none';
+    if (activePage) activePage.style.paddingBottom = '';
+    return;
+  }
+  nav.style.display = 'flex';
+  if (activePage) activePage.style.paddingBottom = 'calc(var(--nav-h) + 2.5vh)';
+  pageNum.textContent = currentPage + '/' + TOTAL_PAGES;
+  // 전송 후에는 Writing·Lecture로 돌아갈 수 없음 (재전송 불가)
+  prevBtn.disabled = (currentPage === 2) || (submitted && currentPage === ANALYSE_PAGE);
+  if (currentPage === WRITING_PAGE) nextBtn.disabled = !submitted;
+  else if (currentPage === ANALYSE_PAGE) nextBtn.disabled = !analyseDone;
+  else if (currentPage === WRITING_PAGE - 1) nextBtn.disabled = submitted;
+  else nextBtn.disabled = false;
+}
+
+function fitPageContent(n) {
+  const page = document.getElementById('page-' + n);
+  if (!page) return;
+  const wrap = page.querySelector(':scope > div');
+  if (!wrap) return;
+  if (wrap.dataset.origW === undefined) {
+    wrap.dataset.origW = wrap.style.width || '';
+    wrap.dataset.origMW = wrap.style.maxWidth || '';
+  }
+  wrap.style.width = wrap.dataset.origW;
+  wrap.style.maxWidth = wrap.dataset.origMW;
+  wrap.style.transform = '';
+  const cs = getComputedStyle(page);
+  const padT = parseFloat(cs.paddingTop || 0), padB = parseFloat(cs.paddingBottom || 0);
+  // 하단바 공간은 .page 의 padding-bottom 에 이미 포함되어 있으므로 따로 빼지 않는다
+  const avail = page.clientHeight - padT - padB;
+  if (avail <= 0) return;
+  // transform 은 레이아웃 높이에 영향을 주지 않으므로 layout 높이(offsetHeight)로 배율을 계산한다
+  const naturalH = wrap.offsetHeight;
+  if (!naturalH) return;
+  if (naturalH <= avail + 1) return;
+  const scale = Math.max(0.4, avail / naturalH);
+  wrap.style.transformOrigin = 'center center';
+  wrap.style.transform = 'scale(' + scale.toFixed(3) + ')';
+}
+
+function handlePageEnter(n) {
+  if (n === WRITING_PAGE) enterWriting();
+  if (FIT_PAGES.indexOf(n) !== -1) {
+    fitPageContent(n);   // 입장 즉시(첫 화면 그리기 전) 계산
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (currentPage === n) fitPageContent(n); });
+  }
+  if (n === TOTAL_PAGES) {
+    playSfx('end');
+    setTimeout(() => triggerLessonComplete(), 500);
+  }
+}
+
+/* ═══════════════════════════════════════
+   WRITING — 타이머(첫 입장 시 시작, 계속 흐름) / 💾 저장만 / Soumettre·시간 종료 시 전송(재전송 불가)
+   ═══════════════════════════════════════ */
+const wText = () => document.getElementById('w-text');
+function fmtTime(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function renderTimer() {
+  const el = document.getElementById('w-timer');
+  el.textContent = fmtTime(Math.max(0, timerLeft));
+  el.classList.toggle('low', timerLeft <= 30);
+}
+function enterWriting() {
+  const ta = wText();
+  if (!submitted) ta.value = savedText;   // 💾로 저장한 내용만 복원 (저장 안 한 내용은 유실)
+  resetComposition();
+  if (!timerStarted) {
+    timerStarted = true;
+    renderTimer();
+    timerId = setInterval(() => {
+      timerLeft--;
+      renderTimer();
+      if (timerLeft <= 0) { clearInterval(timerId); timerId = null; submitWriting(); }
+    }, 1000);
+  }
+  fitWriting();
+  requestAnimationFrame(() => updateCaret(false));
+}
+function leaveWriting() { resetComposition(); }
+function toggleTr(i) { document.getElementById('q-tr-' + i).classList.toggle('open'); }
+function saveText() {
+  if (submitted) return;
+  savedText = wText().value;
+  const b = document.getElementById('save-btn');
+  b.classList.add('saved');
+  setTimeout(() => b.classList.remove('saved'), 900);
+}
+function toggleKeyboard() {
+  if (submitted) return;
+  const col = document.getElementById('in-col');
+  const open = !col.classList.contains('kb-open');
+  col.classList.toggle('kb-open', open);
+  document.getElementById('kb-btn').classList.toggle('on', open);
+  const ta = wText();
+  if (open) { ta.setAttribute('inputmode', 'none'); ta.blur(); }
+  else { ta.removeAttribute('inputmode'); setShift(false); }
+  resetComposition();
+  fitWriting();
+  requestAnimationFrame(() => updateCaret(true));
+}
+function lockWriting() {
+  const ta = wText();
+  ta.readOnly = true;
+  setShift(false);
+  document.getElementById('in-col').classList.add('kb-locked');
+  ['kb-btn', 'save-btn', 'submit-btn'].forEach(id => document.getElementById(id).disabled = true);
+  document.querySelectorAll('#kb .kb-key').forEach(k => k.disabled = true);
+}
+function submitWriting() {
+  if (submitted) return;
+  // 마지막 상태 전송: Writing 페이지에 있으면 입력창 현재 값, 다른 페이지에 있으면 마지막으로 저장된 값
+  const text = (currentPage === WRITING_PAGE) ? wText().value : savedText;
+  submitted = true;
+  if (timerId) { clearInterval(timerId); timerId = null; }
+  lockWriting();
+  wText().value = text;
+  document.getElementById('an-user').textContent = text;
+  const resp = document.getElementById('an-resp');
+  resp.textContent = 'Analyse en cours...';
+  resp.style.color = '#7c3aed';
+  goToPage(ANALYSE_PAGE);
+  analyseWriting(text);
+}
+async function analyseWriting(text) {
+  const resp = document.getElementById('an-resp');
+  try {
+    if (!lessonPermit || !lessonId) throw new Error('Lesson permit is not available yet.');
+    const res = await fetch(GEMINI_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: text }] }],
+        systemInstruction: systemInstruction(text),
+        model: GEMINI_MODEL, permit: lessonPermit, lesson_id: lessonId
+      })
+    });
+    if (!res.ok) throw new Error('API status: ' + res.status);
+    const data = await res.json();
+    geminiErrorStreak = 0;
+    resp.textContent = (data.text || '').trim();   // Gemini 응답 그대로
+    resp.style.color = '';
+  } catch (error) {
+    console.warn('Gemini API Error:', error);
+    resp.textContent = geminiErrorMessage(error);
+    resp.style.color = '#ef4444';
+  }
+  analyseDone = true;
+  if (currentPage === ANALYSE_PAGE) { fitPageContent(ANALYSE_PAGE); updateBottomBar(); }
+}
+
+/* 질문 영역이 넘치면 질문 글자 크기만 상대 배율로 줄인다 (세로: 입력창 최소 45% 확보) */
+function fitWriting() {
+  const wrap = document.getElementById('w-wrap');
+  const col = document.getElementById('q-col');
+  if (!wrap || !col) return;
+  wrap.style.setProperty('--qs', 1);
+  const landscape = window.innerWidth > window.innerHeight;
+  const kbOpen = document.getElementById('in-col').classList.contains('kb-open');
+  const limit = landscape ? wrap.clientHeight : wrap.clientHeight * (kbOpen ? 0.4 : 0.55);   // 세로+키보드: 입력창·키보드 60% 확보
+  let s = 1;
+  while (col.scrollHeight > limit && s > 0.45) { s -= 0.04; wrap.style.setProperty('--qs', s.toFixed(2)); }
+}
+
+/* 가상키보드 커서 위치 표시 (깜빡이) */
+function updateCaret(resetBlink) {
+  const col = document.getElementById('in-col');
+  if (!col || !col.classList.contains('kb-open') || submitted) return;
+  const ta = wText();
+  const layer = document.getElementById('w-caret-layer');
+  const mirror = document.getElementById('w-mirror');
+  const caret = document.getElementById('w-caret');
+  if (!ta || !layer || !mirror || !caret) return;
+
+  layer.style.top = ta.clientTop + 'px';
+  layer.style.left = ta.clientLeft + 'px';
+  layer.style.width = ta.clientWidth + 'px';
+  layer.style.height = ta.clientHeight + 'px';
+
+  const cs = getComputedStyle(ta);
+  mirror.style.fontFamily = cs.fontFamily;
+  mirror.style.fontSize = cs.fontSize;
+  mirror.style.fontWeight = cs.fontWeight;
+  mirror.style.lineHeight = cs.lineHeight;
+  mirror.style.letterSpacing = cs.letterSpacing;
+  mirror.style.paddingTop = cs.paddingTop;
+  mirror.style.paddingRight = cs.paddingRight;
+  mirror.style.paddingBottom = cs.paddingBottom;
+  mirror.style.paddingLeft = cs.paddingLeft;
+  mirror.style.width = ta.clientWidth + 'px';
+
+  const pos = (typeof ta.selectionStart === 'number') ? ta.selectionStart : ta.value.length;
+  mirror.textContent = '';
+  mirror.appendChild(document.createTextNode(ta.value.slice(0, pos)));
+  const marker = document.createElement('span');
+  marker.textContent = '\u2060';
+  mirror.appendChild(marker);
+  mirror.appendChild(document.createTextNode(ta.value.slice(pos)));
+
+  const markerTop = marker.offsetTop;
+  const markerH = marker.offsetHeight || parseFloat(cs.fontSize) * 1.3;
+  const padTop = parseFloat(cs.paddingTop) || 0;
+  const padBot = parseFloat(cs.paddingBottom) || 0;
+
+  if (markerTop - ta.scrollTop < padTop) {
+    ta.scrollTop = Math.max(0, markerTop - padTop);
+  } else if (markerTop + markerH - ta.scrollTop > ta.clientHeight - padBot) {
+    ta.scrollTop = markerTop + markerH - (ta.clientHeight - padBot);
+  }
+
+  caret.style.left = (marker.offsetLeft - ta.scrollLeft) + 'px';
+  caret.style.top = (markerTop - ta.scrollTop) + 'px';
+  caret.style.height = markerH + 'px';
+
+  if (resetBlink) {
+    caret.style.animation = 'none';
+    void caret.offsetWidth;
+    caret.style.animation = '';
+  }
+}
+
+/* ═══════════════════════════════════════
+   가상 키보드 — 두벌식 한글 조합
+   ═══════════════════════════════════════ */
+const CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+const JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const V_COMB = { 'ㅗㅏ':'ㅘ','ㅗㅐ':'ㅙ','ㅗㅣ':'ㅚ','ㅜㅓ':'ㅝ','ㅜㅔ':'ㅞ','ㅜㅣ':'ㅟ','ㅡㅣ':'ㅢ' };
+const J_COMB = { 'ㄱㅅ':'ㄳ','ㄴㅈ':'ㄵ','ㄴㅎ':'ㄶ','ㄹㄱ':'ㄺ','ㄹㅁ':'ㄻ','ㄹㅂ':'ㄼ','ㄹㅅ':'ㄽ','ㄹㅌ':'ㄾ','ㄹㅍ':'ㄿ','ㄹㅎ':'ㅀ','ㅂㅅ':'ㅄ' };
+const J_SPLIT = {}; Object.keys(J_COMB).forEach(k => { J_SPLIT[J_COMB[k]] = [k[0], k[1]]; });
+const SHIFT_MAP = { 'ㅂ':'ㅃ','ㅈ':'ㅉ','ㄷ':'ㄸ','ㄱ':'ㄲ','ㅅ':'ㅆ','ㅐ':'ㅒ','ㅔ':'ㅖ' };
+let comp = null;        // 조합 중인 글자 { cho, jung, jong }
+let compHist = [];      // 조합 단계 (⌫ 한 단계씩 되돌리기)
+let shiftOn = false;
+function resetComposition() { comp = null; compHist = []; }
+function render(c) {
+  if (c.cho && c.jung) return String.fromCharCode(0xAC00 + (CHO.indexOf(c.cho) * 21 + JUNG.indexOf(c.jung)) * 28 + JONG.indexOf(c.jong || ''));
+  return c.cho || c.jung || '';
+}
+function caret() { const ta = wText(); return ta.selectionStart; }
+function insertAt(str, replacePrev) {
+  const ta = wText(); const pos = ta.selectionStart, end = ta.selectionEnd;
+  const start = replacePrev ? pos - 1 : pos;
+  ta.value = ta.value.slice(0, start) + str + ta.value.slice(end);
+  const np = start + str.length;
+  ta.setSelectionRange(np, np);
+}
+function setComp(c, replacePrev) { comp = c; compHist.push(Object.assign({}, c)); insertAt(render(c), replacePrev); }
+function inputJamo(j) {
+  const isV = JUNG.indexOf(j) !== -1;
+  if (!isV) {
+    if (comp && comp.cho && comp.jung && !comp.jong && JONG.indexOf(j) > 0) { setComp(Object.assign({}, comp, { jong: j }), true); return; }
+    if (comp && comp.jong && J_COMB[comp.jong + j]) { setComp(Object.assign({}, comp, { jong: J_COMB[comp.jong + j] }), true); return; }
+    compHist = []; setComp({ cho: j }, false); return;
+  }
+  if (comp && comp.cho && !comp.jung) { setComp(Object.assign({}, comp, { jung: j }), true); return; }
+  if (comp && comp.jung && !comp.jong && V_COMB[comp.jung + j]) { setComp(Object.assign({}, comp, { jung: V_COMB[comp.jung + j] }), true); return; }
+  if (comp && comp.jong) {
+    let keep = '', move = comp.jong;
+    if (J_SPLIT[comp.jong]) { keep = J_SPLIT[comp.jong][0]; move = J_SPLIT[comp.jong][1]; }
+    insertAt(render(Object.assign({}, comp, { jong: keep })), true);
+    compHist = []; setComp({ cho: move }, false); compHist = [{ cho: move }];
+    setComp({ cho: move, jung: j }, true); return;
+  }
+  compHist = []; setComp({ jung: j }, false);
+}
+function backspace() {
+  const ta = wText();
+  if (comp && compHist.length > 1) {
+    compHist.pop();
+    comp = Object.assign({}, compHist[compHist.length - 1]);
+    insertAt(render(comp), true);
+    return;
+  }
+  resetComposition();
+  const pos = ta.selectionStart, end = ta.selectionEnd;
+  if (pos !== end) { ta.value = ta.value.slice(0, pos) + ta.value.slice(end); ta.setSelectionRange(pos, pos); return; }
+  if (pos > 0) { ta.value = ta.value.slice(0, pos - 1) + ta.value.slice(pos); ta.setSelectionRange(pos - 1, pos - 1); }
+}
+function setShift(on) {
+  shiftOn = on;
+  document.getElementById('kb-shift').classList.toggle('on', on);
+  document.querySelectorAll('#kb .kb-key').forEach(b => {
+    const k = b.dataset.k;
+    if (SHIFT_MAP[k]) b.textContent = on ? SHIFT_MAP[k] : k;
+  });
+}
+function pressKey(k) {
+  if (submitted) return;
+  if (k === '⇧') { setShift(!shiftOn); return; }
+  if (k === '⌫') { backspace(); updateCaret(true); return; }
+  if (CHO.indexOf(k) !== -1 || JUNG.indexOf(k) !== -1) {
+    const j = shiftOn && SHIFT_MAP[k] ? SHIFT_MAP[k] : k;
+    if (shiftOn) setShift(false);
+    inputJamo(j); updateCaret(true); return;
+  }
+  resetComposition(); insertAt(k, false); updateCaret(true);
+}
+function initKeyboard() {
+  document.querySelectorAll('#kb .kb-key').forEach(b => {
+    // 입력창 포커스·커서를 유지한 채 입력 (pointerdown 기본 동작 차단)
+    b.addEventListener('pointerdown', e => { e.preventDefault(); pressKey(b.dataset.k); });
+  });
+  const ta = wText();
+  ['input', 'click', 'keydown'].forEach(ev => ta.addEventListener(ev, resetComposition));
+  ['input', 'click', 'keyup', 'focus'].forEach(ev => ta.addEventListener(ev, () => updateCaret(true)));
+  ta.addEventListener('scroll', () => updateCaret(false));
+  document.addEventListener('selectionchange', () => {
+    if (document.activeElement === ta) updateCaret(true);
+  });
+}
+
+function triggerLessonComplete() {
+  window.parent.postMessage({ type: 'lesson_complete' }, '*');
+}
+
+window.addEventListener('resize', () => {
+  if (FIT_PAGES.indexOf(currentPage) !== -1) fitPageContent(currentPage);
+  if (currentPage === WRITING_PAGE) { fitWriting(); requestAnimationFrame(() => updateCaret(false)); }
+});
+initKeyboard();
+</script>
+</body>
+</html>
